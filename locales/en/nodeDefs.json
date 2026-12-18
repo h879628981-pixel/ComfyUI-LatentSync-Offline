@@ -1,0 +1,73 @@
+{
+  "LatentSyncLoader": {
+    "display_name": "LatentSyncLoader",
+    "inputs": {
+      "unet_config": {
+        "name": "Unet Config"
+      },
+      "checkpoint": {
+        "name": "Checkpoint"
+      },
+      "whisper_model": {
+        "name": "Whisper Model"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Pipeline"
+      }
+    }
+  },
+  "LatentSyncSampler": {
+    "display_name": "LatentSyncSampler",
+    "inputs": {
+      "pipeline": {
+        "name": "Pipeline"
+      },
+      "images": {
+        "name": "Images"
+      },
+      "frame_count": {
+        "name": "Frame Count"
+      },
+      "audio": {
+        "name": "Audio"
+      },
+      "video_info": {
+        "name": "Video Info"
+      },
+      "seed": {
+        "name": "Seed"
+      },
+      "guidance_scale": {
+        "name": "Guidance Scale"
+      },
+      "inference_steps": {
+        "name": "Inference Steps"
+      },
+      "resolution": {
+        "name": "Resolution"
+      },
+      "enable_deepcache": {
+        "name": "Enable Deepcache"
+      },
+      "deepcache_interval": {
+        "name": "DeepCache refresh interval"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Images"
+      },
+      "1": {
+        "name": "Frame_Count"
+      },
+      "2": {
+        "name": "Audio"
+      },
+      "3": {
+        "name": "Video_Info"
+      }
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "LatentSyncLoader": {
+    "display_name": "LatentSync 1.6 加载",
+    "inputs": {
+      "unet_config": {
+        "name": "配置文件"
+      },
+      "checkpoint": {
+        "name": "主权重"
+      },
+      "whisper_model": {
+        "name": "语音编码器"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "推理管线"
+      }
+    }
+  },
+  "LatentSyncSampler": {
+    "display_name": "LatentSync 1.6 对嘴",
+    "inputs": {
+      "pipeline": {
+        "name": "推理管线"
+      },
+      "images": {
+        "name": "视频帧"
+      },
+      "frame_count": {
+        "name": "帧数"
+      },
+      "audio": {
+        "name": "台词"
+      },
+      "video_info": {
+        "name": "视频信息"
+      },
+      "seed": {
+        "name": "种子"
+      },
+      "guidance_scale": {
+        "name": "引导强度"
+      },
+      "inference_steps": {
+        "name": "步数"
+      },
+      "resolution": {
+        "name": "人脸分辨率"
+      },
+      "enable_deepcache": {
+        "name": "启用DeepCache"
+      },
+      "deepcache_interval": {
+        "name": "DeepCache 刷新间隔"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "视频帧"
+      },
+      "1": {
+        "name": "帧数"
+      },
+      "2": {
+        "name": "台词"
+      },
+      "3": {
+        "name": "视频信息"
+      }
+    }
+  }
+}
