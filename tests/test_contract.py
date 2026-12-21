@@ -31,14 +31,17 @@ class ContractTests(unittest.TestCase):
         # A fresh interpreter catches indirect imports from the package root.
         subprocess.run([sys.executable, "-B", "-c", """
 from pathlib import Path
-import importlib, json, sys
+import importlib, json, sys, tomllib
 root = Path(sys.argv[1])
 package = importlib.import_module(root.name)
+package_id = tomllib.loads((root / 'pyproject.toml').read_text())['project']['name']
+assert package_id == 'comfyui-latentsync-offline'
 manifest = json.loads((root / 'comfy-nodes.json').read_text())
 assert set(package.NODE_CLASS_MAPPINGS) == {'LatentSyncLoader', 'LatentSyncSampler'}
 for entry in manifest['nodes']:
     node = package.NODE_CLASS_MAPPINGS[entry['id']]
     schema = entry['schema']
+    assert schema['python_module'] == 'custom_nodes.' + package_id
     inputs = json.loads(json.dumps(node.INPUT_TYPES()))
     assert inputs == schema['input']
     assert {k: list(v) for k,v in inputs.items()} == schema['input_order']

@@ -12,11 +12,13 @@ This adapter takes the [ByteDance LatentSync inference pipeline](https://github.
 
 ## Installation and model directory
 
-The GitHub repository is `ComfyUI-LatentSync-Offline`. The package ID and installation directory retain the original name `comfyui-latentsync-test` to match the registered module. Install only one copy. Run this command from the ComfyUI directory.
+Use the lowercase package ID `comfyui-latentsync-offline` for the installation directory. From the ComfyUI directory, run the following command for a fresh installation.
 
 ```sh
-git clone https://github.com/h879628981-pixel/ComfyUI-LatentSync-Offline.git custom_nodes/comfyui-latentsync-test
+git clone https://github.com/h879628981-pixel/ComfyUI-LatentSync-Offline.git custom_nodes/comfyui-latentsync-offline
 ```
+
+**Upgrading from 0.3.1 or earlier?** Stop ComfyUI first. For a Git install, move the existing checkout to `custom_nodes/comfyui-latentsync-offline` and update it there. For a managed install, uninstall the old package before installing the new ID. Keep only one copy in `custom_nodes`. Restart ComfyUI. Existing workflows keep the same node IDs and model paths.
 
 Install the [runtime dependencies](PACKAGING.md) in your ComfyUI environment. This build requires CUDA. Place the following files under the configured ComfyUI models directory before starting ComfyUI. The loader checks these exact paths and never downloads missing weights. The scheduler, UNet configuration and face mask ship with the package.
 

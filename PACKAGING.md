@@ -1,6 +1,8 @@
-# Offline package 0.3.1
+# Offline package 0.3.2
 
-The package and manifest use the existing directory name `comfyui-latentsync-test` for workflow compatibility. Install one copy only. The two node IDs, input order, defaults, types and output slots are unchanged from 0.2.0. Models, video loaders, media files and encoders are separate.
+The package ID and install directory are `comfyui-latentsync-offline`. Both node schemas declare `custom_nodes.comfyui-latentsync-offline` as their provider. Version 0.3.2 replaces the earlier test package ID. Update any installer pins and allowlists to use the new ID and ZIP digest. Install one copy only.
+
+The workflow IDs `LatentSyncLoader` and `LatentSyncSampler`, input order, defaults, types and output slots are unchanged. Models, video loaders, media files and encoders are separate.
 
 ## Provenance
 
