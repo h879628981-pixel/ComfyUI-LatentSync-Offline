@@ -1,7 +1,7 @@
 """Tensor bridge for the ByteDance LatentSync 1.6 reference inference path."""
 from pathlib import Path
 from threading import Lock
-from ._offline_memory import check_allocation, validate_frames, MAX_SECONDS
+from ._offline_memory import audio_frames, check_allocation, host_bytes, validate_frames
 
 HERE = Path(__file__).resolve().parent
 LOCK = Lock()
@@ -107,25 +107,16 @@ class LatentSyncSampler:
             raise ValueError(f"Expected 25 fps RGB. Received {fps=} {frames=} {frame_count=} {channels=}")
         sr = int(audio["sample_rate"])
         wave = audio["waveform"]
-        if (not 8000 <= sr <= 192000 or wave.ndim != 3 or wave.shape[0] != 1
-                or not 1 <= wave.shape[1] <= 8 or wave.shape[-1] < sr // 25):
-            raise ValueError("Expected a non-empty 8–192 kHz audio track, up to eight channels")
-        if wave.shape[-1] > sr * MAX_SECONDS:
-            raise ValueError(f"Audio exceeds the {MAX_SECONDS} second limit")
-        count = (wave.shape[-1] * 25 + sr - 1) // sr
+        count = audio_frames(wave.shape, sr)
         pixels = validate_frames(frames, h, w, count)
         dev = mm.get_torch_device()
         pipe, patcher = pipeline
         if dev.type != "cuda" or dev != patcher.load_device:
             raise RuntimeError("LatentSync model device changed. Reload the model.")
         with LOCK, torch.cuda.device(dev), torch.random.fork_rng(devices=[dev.index or 0]), torch.no_grad():
-            # The source IMAGE already exists. Reserve extra source bytes, face crops,
-            # resampling scratch, masks, one block of temporaries and both output formats.
             source = min(frames, count)
-            buf = source * (pixels * 3 + 512 * 512 * 3) + count * pixels * 15
-            audio_bytes = wave.numel() * 8 + count * (640 * 8 + 50 * 384 * 4)
-            scratch = min(16, source) * pixels * 12 + 768 * 1024**2
-            check_allocation(buf + audio_bytes + scratch, "cpu", "LatentSync frame and audio buffers")
+            check_allocation(host_bytes(source, count, pixels, wave.numel(), sr),
+                             "cpu", "LatentSync frame and audio buffers")
             mm.throw_exception_if_processing_interrupted()
             mono = wave[0].detach().to(device="cpu", dtype=torch.float32).mean(dim=0)
             if sr != 16000:
@@ -135,6 +126,9 @@ class LatentSyncSampler:
                 mono = torch.from_numpy(resample_poly(mono.numpy(), 16000 // factor, sr // factor)).float()
             if not torch.isfinite(mono).all():
                 raise ValueError("Audio contains invalid samples")
+            # Whisper's STFT needs context even for a sub-frame clip. Preserve the original AUDIO.
+            if mono.numel() < 640:
+                mono = torch.nn.functional.pad(mono, (0, 640 - mono.numel()))
             check_allocation(source * pixels * 3 + min(16, source) * pixels * 12,
                              "cpu", "LatentSync RGB input")
             video = torch.empty((source, h, w, 3), dtype=torch.uint8, device="cpu")
@@ -144,7 +138,8 @@ class LatentSyncSampler:
                 video[j:stop].copy_(chunk.mul_(255).round_().clamp_(0, 255))
                 del chunk
 
-            workspace = (14 if enable_deepcache else 10) * GIB + count * 512 * 512 * 4
+            # Only one denoising window and the per-source affine matrices persist on GPU.
+            workspace = (14 if enable_deepcache else 10) * GIB + min(count, 16) * 512 * 512 * 4 + source * 6 * 4
             # Allow ComfyUI to offload other managed weights before checking the
             # remaining workspace. Plain third-party layers need a full load.
             missing = max(0, patcher.model_size() - patcher.loaded_size())

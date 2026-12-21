@@ -1,12 +1,13 @@
 [project]
 name = "comfyui-latentsync-test"
-version = "0.3.0"
+version = "0.3.1"
 description = "LatentSync 1.6 Offline - offline-safe ComfyUI custom node"
 license = { file = "LICENSE" }
 dependencies = []
 
 [project.urls]
 Repository = "https://github.com/h879628981-pixel/ComfyUI-LatentSync-Offline"
+Upstream = "https://github.com/ByteDance/LatentSync"
 
 [tool.comfy]
 PublisherId = "h879628981-pixel"

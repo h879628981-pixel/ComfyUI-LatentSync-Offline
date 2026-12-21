@@ -1,10 +1,6 @@
 """Additional allocation checks, including older ComfyUI with no CPU admission API."""
 
-GIB = 1024 ** 3
-MAX_FRAMES = 750
-MAX_PIXELS = 3840 * 2160
-MAX_CLIP_PIXELS = 1920 * 1080 * 250
-MAX_SECONDS = MAX_FRAMES // 25
+from math import gcd
 
 
 class MemoryBudgetExceeded(RuntimeError):
@@ -16,16 +12,29 @@ def tensor_bytes(tensor):
 
 
 def validate_frames(frames, height, width, targets):
-    pixels = height * width
     if min(height, width, frames, targets) < 1:
         raise ValueError("Empty frames or audio")
-    if pixels > MAX_PIXELS or max(height, width) > 4096:
-        raise MemoryBudgetExceeded("LatentSync requires at most 3840x2160 pixels and 4096 per side")
-    if max(frames, targets) > MAX_FRAMES:
-        raise MemoryBudgetExceeded(f"LatentSync allows up to {MAX_FRAMES} frames or {MAX_SECONDS}s of audio")
-    if max(frames, targets) * pixels > MAX_CLIP_PIXELS:
-        raise MemoryBudgetExceeded(f"LatentSync input or output exceeds {MAX_CLIP_PIXELS} pixels per clip")
-    return pixels
+    return height * width
+
+
+def audio_frames(shape, sample_rate):
+    """One ComfyUI AUDIO track, with duration rounded up to the next 25 Hz frame."""
+    if sample_rate <= 0 or len(shape) != 3 or shape[0] != 1 or min(shape[1:]) < 1:
+        raise ValueError("Expected one non-empty AUDIO track and a positive sample rate")
+    return (shape[-1] * 25 + sample_rate - 1) // sample_rate
+
+
+def host_bytes(source, targets, pixels, samples, sample_rate):
+    """Additional peak RAM after loading inputs, including downstream encoding."""
+    buffers = source * (pixels * 3 + 512 * 512 * 3) + targets * pixels * 15
+    # Downmix, 16 kHz waveform, Whisper windows and resample_poly filter scratch.
+    audio = samples * 8 + targets * (640 * 8 + 50 * 384 * 4)
+    if sample_rate != 16000:
+        taps = 20 * (max(16000, sample_rate) // gcd(16000, sample_rate)) + 1
+        audio += taps * 64
+    scratch = min(16, source) * pixels * 12 + 768 * 1024**2
+    # During output conversion the uint8 result can coexist with three RGB float buffers.
+    return max(buffers + audio + scratch, targets * pixels * (3 + 36))
 
 
 def _available_cpu():

@@ -48,20 +48,33 @@ for entry in manifest['nodes']:
 assert not set(('torch','numpy','onnxruntime','diffusers','insightface','cv2')).intersection(sys.modules)
 """, str(ROOT)], cwd=ROOT.parent, check=True)
 
-    def test_limits_and_recovery(self):
-        for valid, invalid in [
-            ((250,1080,1920,250), (251,1080,1920,1)),
-            ((1,1080,1920,250), (1,1080,1920,251)),
-            ((1,720,960,750), (1,720,960,751)),
-            ((62,2160,3840,62), (63,2160,3840,1)),
-            ((1,512,4096,1), (1,512,4097,1)),
-            ((1,2160,3840,1), (1,2161,3840,1)),
-        ]:
-            with self.subTest(valid=valid):
-                budget.validate_frames(*valid)
-                with self.assertRaises(budget.MemoryBudgetExceeded):
-                    budget.validate_frames(*invalid)
-                budget.validate_frames(16, 512, 512, 16)
+    def test_video_shape_has_no_clip_quota(self):
+        for args in [(251, 1080, 1920, 1), (1, 1080, 1920, 251), (751, 720, 960, 751),
+                     (63, 2160, 3840, 1), (1, 512, 4097, 1), (1, 4320, 7680, 1)]:
+            with self.subTest(shape=args):
+                self.assertEqual(budget.validate_frames(*args), args[1] * args[2])
+        for pos in range(4):
+            shape = [16, 512, 512, 16]
+            shape[pos] = 0
+            with self.assertRaises(ValueError):
+                budget.validate_frames(*shape)
+
+    def test_audio_uses_full_duration(self):
+        for sr in (4000, 16000, 44100, 384000):
+            for seconds in (30, 60, 120):
+                self.assertEqual(budget.audio_frames((1, 9, sr * seconds), sr), seconds * 25)
+                self.assertEqual(budget.audio_frames((1, 1, sr * seconds + 1), sr), seconds * 25 + 1)
+        self.assertEqual(budget.audio_frames((1, 1, 1), 16000), 1)
+        for shape, sr in [((1, 1, 0), 16000), ((1, 0, 16), 16000), ((2, 1, 16), 16000),
+                          ((1, 16), 16000), ((1, 1, 16), 0)]:
+            with self.assertRaises(ValueError):
+                budget.audio_frames(shape, sr)
+
+    def test_preflight_accounts_for_looped_output(self):
+        pixels = 1920 * 1080
+        required = budget.host_bytes(16, 1501, pixels, 960001, 16000)
+        self.assertGreaterEqual(required, 1501 * pixels * 39)
+        self.assertGreater(required, budget.host_bytes(16, 16, pixels, 10240, 16000))
 
     def test_cleanup_has_no_instance_cycle(self):
         for _ in range(100):
