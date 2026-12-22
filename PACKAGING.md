@@ -1,41 +1,45 @@
-# Offline package 0.3.2
+# LatentSync 1.6 Offline · 0.3.3
 
-The package ID and install directory are `comfyui-latentsync-offline`. Both node schemas declare `custom_nodes.comfyui-latentsync-offline` as their provider. Version 0.3.2 replaces the earlier test package ID. Update any installer pins and allowlists to use the new ID and ZIP digest. Install one copy only.
+This Linux x86-64 build keeps the node IDs, input defaults, tensor types and output slots of 0.3.2. Install one version in a clean `custom_nodes/comfyui-latentsync-offline` directory.
 
-The workflow IDs `LatentSyncLoader` and `LatentSyncSampler`, input order, defaults, types and output slots are unchanged. Models, video loaders, media files and encoders are separate.
+## Source and offline distributions
+
+The source tree contains the Python implementations, configuration, interface declarations, small runtime assets and license notices. Git deliberately excludes wheels, native libraries, model weights and built archives. The [source preparation instructions](README.md#离线安装和权重) restore 16 libraries from OpenCV and 5 from ONNX Runtime GPU. The [local helper](tools/prepare_native.py) does not fetch anything, import third-party modules, run wheel code or modify site-packages. It reads [source hashes](_vendor/SOURCES.json) and a [per-file manifest](tools/native.sha256). Use a working directory on a filesystem that supports hard links.
+
+For an offline deployment, copy the prepared runtime tree including the ignored shared libraries and all license notices. Exclude the checkout metadata, wheel cache and test outputs. The preparation helper is optional once the libraries are in place. Preserve a separate checksum for the exact archive you distribute. Source archives and rebuilt bundles have different digests.
+
+## Runtime boundaries
+
+- The host provides CPython 3.12, glibc 2.28 or later, libstdc++, libgomp, NVIDIA driver, CUDA 13 runtime, cuBLAS, cuRAND, cuDNN, CUDA-enabled torch and torchvision, numpy 2, scipy, Pillow, kornia, einops, safetensors, packaging, tqdm, psutil and PyYAML. The optional file-based Whisper helper expects the system FFmpeg executable. The graph uses an AUDIO tensor.
+- Private dependencies live in `_vendor`. Wheel names, versions, URLs and source SHA-256 values are recorded in [SOURCES.json](_vendor/SOURCES.json). Each distribution includes license material. Model weights and their terms are separate. See [README](README.md) for the exact six model paths. Only a local two-file buffalo_l layout is supported. Use authorized models and check their terms before deployment.
+- The detector reads only det_10g.onnx and 2d106det.onnx. It rejects managed model packs with a manifest. A new worker is created for each sampling run, communicates over a local socket pair, drops face sessions after alignment and exits on completion or failure. The worker verifies both CUDA provider bindings. There is no CPU inference fallback for face detection.
+- The parent retains the ComfyUI ModelPatcher, tensors, full-frame output allocation, unload, cancellation and DeepCache cleanup logic. The dependency tree never changes the parent Python search path.
+
+| Source | Package path | Included scope |
+| --- | --- | --- |
+| Diffusers 0.39.0 | `_vendor/diffusers` | Local DDIM scheduler, timestep, normalization and feed-forward layers. Adapted minimal config, output and pipeline interfaces, SD VAE ft-mse inference graph and legacy attention key mapping. No Hub, training, generic pipeline or remote code loading |
+| OmegaConf 2.3.0 and ANTLR 4.9.3 | `_vendor/omegaconf`, `_vendor/antlr4` | Relative imports, parses the packaged YAML |
+| ffmpeg-python 0.2.0 | `_vendor/ffmpeg` | Python wrapper, standard Python 3 string types replace the future compatibility import |
+| InsightFace 2.0 | `_vendor/insightface` | Inference subset for SCRFD and 106 landmarks. Reads the necessary graph metadata directly and uses NumPy for alignment. No model acquisition, identity recognition or GUI |
+| ONNX Runtime GPU 1.29.0 | `_vendor/onnxruntime` | CPython 3.12 Linux x86-64 CUDA 13 bindings, native providers and session API. GPU libraries are resolved in the worker process |
+| OpenCV Headless 5.0.0.93 | `_vendor/cv2`, `_vendor/opencv_python_headless.libs` | Original abi3 binary and associated shared libraries, restricted to the child process |
+| DeepCache 0.1.1 | `_vendor/deepcache.py` | Adapted inference helper with restoration after errors |
+
+## Validation and scope
+
+Run these from a prepared source checkout. The first command checks the library bytes without loading them. The second checks registration, schema, memory guards and DeepCache cleanup without model weights or a GPU.
+
+```bash
+python -IB tools/prepare_native.py --check
+python -B -m unittest discover -s tests -v
+```
+
+The 0.3.3 offline runtime was tested with ComfyUI 0.49.0, CPython 3.12.3, glibc 2.39, PyTorch 2.14.1+cu130, torchvision 0.29.1+cu130, NumPy 2.5.5 and an RTX 5090. The host had no global installations of Diffusers, OmegaConf, ffmpeg-python, InsightFace, ONNX Runtime or OpenCV. Only the two LatentSync nodes were added. Three runs produced 96 frames at 1920 × 1080 and 25 fps using 20 steps and DeepCache interval 3. Tests included invalid frame counts, CPU and CUDA budget rejection, recovery in the same process and model unloading.
+
+These results cover the prepared runtime with local inputs and weights. They do not guarantee compatibility with other Python ABIs, GPUs, or CUDA versions. Check both face models, output duration and cleanup on your own target after preparing the source.
 
 ## Provenance
 
 - Based on [ByteDance LatentSync](https://github.com/bytedance/LatentSync/tree/a229c3948406bc2cf6eaf4873e662e70c6a04746). See LICENSE. This distribution adapts the inference code, models, face alignment, mask and audio frontend. It strips training and file I/O paths and uses a local DDIM scheduler configuration. Existing source attributions for AnimateDiff, Diffusers and StyleSync are retained.
 - The Whisper frontend and mel filters are based on [OpenAI Whisper](https://github.com/openai/whisper) and the feature adapter credits [MuseTalk](https://github.com/TMElyralab/MuseTalk). See LICENSE-whisper and LICENSE-MuseTalk.
 - The [DeepCache 0.1.1 wheel](https://pypi.org/project/DeepCache/0.1.1/) has SHA-256 `aa4aa5f8e9a2e5a41d59900305c3c86c20834537d0c67bf2d8bb7075618ae48a`. The adapted helper in `_vendor/deepcache.py` restores prior instance attributes in reverse order and rolls back partial installation. See LICENSE-DeepCache. The original module path forwards to this implementation. Do not install the wheel at runtime.
-
-## Changes in 0.3.1
-
-The sampler accepts the full audio duration and original frame dimensions. Earlier fixed input ceilings have been removed. Reader policies remain external. The sampler estimates RAM for resampling, crops, inference, the full output and encoding. It budgets GPU memory for a single denoising window and the source alignment matrices. Very short audio is padded for Whisper only. Output duration still uses the original sample count.
-
-## Reference environment
-
-The 0.3.0 reference runs used Linux x86_64, glibc 2.39, Python 3.12.3, ComfyUI 0.45.0 and 0.49.0, and an NVIDIA RTX 5090. These observed versions document the reference environment. The host supplies the dependencies.
-
-| Component | Observed versions |
-| --- | --- |
-| PyTorch | torch 2.12.1+cu130, torchvision 0.27.1+cu130 |
-| Diffusion | diffusers 0.39.0, omegaconf 2.3.1, einops 0.8.0, kornia 0.8.3 |
-| Arrays and audio | numpy 2.3.5, scipy 1.18.0, ffmpeg-python 0.2.0 |
-| Face detection | insightface 2.0, onnxruntime-gpu 1.29.0, opencv-python-headless 5.0.0.93 |
-| Utilities | packaging 26.3, tqdm 4.70.0 |
-
-## Test scope
-
-The 0.3.0 GPU reference used a single visible face, 96 frames at 1920 × 1080, 3.84 seconds of 16 kHz mono audio, 20 steps, guidance 1.5 and DeepCache interval 3. Two fixed seeds produced the same MP4 bytes as 0.2.0 with the same encoder. Seven consecutive jobs were run with classic caching on ComfyUI 0.49.0. These measurements apply only to that archive and sample.
-
-The tests in this version cover registration, the previous media boundaries, memory estimates and DeepCache cleanup without model weights. Validate every new ZIP on the intended GPU with a fresh graph, long inputs, memory pressure and a follow-up job in the same process. Compare model unloading separately from clearing cached outputs. CPU inference, low-memory modes and multiple faces are outside the reference test scope.
-
-## Runtime
-
-The host provides PyTorch, torchvision, NumPy, diffusers, OmegaConf, scipy, einops, kornia, ffmpeg-python, packaging, tqdm, InsightFace, GPU ONNX Runtime and OpenCV. The package does not install dependencies, download checkpoints or change the host path. Preinstall the CUDA-compatible variants for the host. The CUDA ONNX execution provider must be available. Check model and dependency terms separately before use.
-
-The Core ModelPatcher manages one group containing the FP16 UNet, VAE and Whisper model. Sampling uses 16-frame blocks with one preallocated uint8 destination, then emits the full float32 IMAGE. Memory checks cover the checkpoint, tensor conversions, alignment, inference, restoration and output. Estimates include headroom for common encoders. ComfyUI determines output cache lifetime. Use its classic cache for a dedicated sequential worker that should discard prior seeds. The package never calls the global free endpoint.
-
-Before distribution, compare the loaded node manifest with the included schema, verify the ZIP hash, test an uncached output, simulate a failed allocation check and verify that a subsequent job succeeds in the same process. Keep test outputs and the package digest outside the ZIP.

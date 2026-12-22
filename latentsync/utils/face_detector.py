@@ -1,5 +1,5 @@
 # Modified for isolated ComfyUI inference. See PACKAGING.md.
-from insightface.app import FaceAnalysis
+from ..._vendor import native
 import folder_paths
 from pathlib import Path
 import numpy as np
@@ -13,9 +13,8 @@ class FaceDetector:
     def __init__(self, device="cuda"):
         device_id = cuda_to_int(device)
         root = Path(folder_paths.models_dir) / "insightface"
-        # InsightFace can inspect other ONNX files before applying allowed_modules.
-        model_bytes = sum(path.stat().st_size for path in (root / "models/buffalo_l").glob("*.onnx"))
-        check_allocation(3 * model_bytes + 64 * 2**20, "cpu", "LatentSync ONNX model parsing")
+        model_bytes = sum((root / "models/buffalo_l" / name).stat().st_size
+                          for name in ("det_10g.onnx", "2d106det.onnx"))
         # ORT cannot allocate from PyTorch's reserved pool. Check the driver itself once
         # per session pair. This is a working-space estimate, not an ORT arena limit.
         required = model_bytes + 1024**3
@@ -25,26 +24,12 @@ class FaceDetector:
                 f"LatentSync face detection needs {required / 2**20:.0f} MiB of driver-visible memory "
                 f"on cuda:{device_id}, found {free / 2**20:.0f} MiB before safety margin"
             )
-        self.app = FaceAnalysis(
-            allowed_modules=["detection", "landmark_2d_106"],
-            root=str(root), name="buffalo_l",
-            providers=["CUDAExecutionProvider"],
-            provider_options=[{"device_id": device_id}],
-        )
-        for task in ("detection", "landmark_2d_106"):
-            if task not in self.app.models:
-                raise RuntimeError("Missing face component: " + task)
-            session = self.app.models[task].session
-            options = session.get_provider_options().get("CUDAExecutionProvider")
-            if options is None or int(options.get("device_id", 0)) != device_id:
-                raise RuntimeError(f"LatentSync ONNX {task} did not bind to CUDA device {device_id}")
-            print("[LS16] ONNX", task, session.get_providers(), device_id, flush=True)
-        self.app.prepare(ctx_id=device_id, det_size=(INSIGHTFACE_DETECT_SIZE, INSIGHTFACE_DETECT_SIZE))
+        native.open_faces(root.resolve(), device_id)
 
     def __call__(self, frame, threshold=0.5):
         f_h, f_w, _ = frame.shape
 
-        faces = self.app.get(frame)
+        faces = native.faces(frame)
 
         get_face_store = None
         max_size = 0

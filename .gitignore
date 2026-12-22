@@ -7,3 +7,11 @@ __pycache__/
 *.mp4
 *.wav
 .env
+
+# Source checkouts restore native libraries from pinned wheels.
+*.so
+*.so.*
+*.whl
+*.zip
+*.tar.gz
+.wheels/

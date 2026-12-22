@@ -1,0 +1,51 @@
+[
+  {
+    "name": "diffusers",
+    "version": "0.39.0",
+    "file": "diffusers-0.39.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/3f/3f/7469c46e9d22307ea686bab687d70e6bf328722952f9d10339f5e913e608/diffusers-0.39.0-py3-none-any.whl",
+    "sha256": "912aca51b5787365110806e984d5555735bf8a461073bb8459029d0bca7870ef"
+  },
+  {
+    "name": "onnxruntime-gpu",
+    "version": "1.29.0",
+    "file": "onnxruntime_gpu-1.29.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/87/7b/764082683bbc3b3351a3864ffb87be11aa13642913f78569fa72b934e319/onnxruntime_gpu-1.29.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+    "sha256": "8ccd052ca4de21b2a335f3503a283126163b6fab9dba29d1d9cbf3fa55c51d28"
+  },
+  {
+    "name": "insightface",
+    "version": "2.0",
+    "file": "insightface-2.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/1d/ac/3f0ef28534dce63f030b375a0f469741931754ebe46de055a38216c94024/insightface-2.0-py3-none-any.whl",
+    "sha256": "7b44c9ef8cfa80d0446285f048d1816a9326c87e7615f04625a1f277adbc4f19"
+  },
+  {
+    "name": "opencv-python-headless",
+    "version": "5.0.0.93",
+    "file": "opencv_python_headless-5.0.0.93-cp37-abi3-manylinux_2_28_x86_64.whl",
+    "url": "https://files.pythonhosted.org/packages/9b/21/f6ef335f6e65724aa78b8d792b48d40a48c381715f1e62f5a5049e09d07e/opencv_python_headless-5.0.0.93-cp37-abi3-manylinux_2_28_x86_64.whl",
+    "sha256": "ed709fdf9aa0bd1f2ed8549e71d19449b03a675bb581eb292285f6861953be37"
+  },
+  {
+    "name": "omegaconf",
+    "version": "2.3.0",
+    "file": "omegaconf-2.3.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/e3/94/1843518e420fa3ed6919835845df698c7e27e183cb997394e4a670973a65/omegaconf-2.3.0-py3-none-any.whl",
+    "sha256": "7b4df175cdb08ba400f45cae3bdcae7ba8365db4d165fc65fd04b050ab63b46b"
+  },
+  {
+    "name": "ffmpeg-python",
+    "version": "0.2.0",
+    "file": "ffmpeg_python-0.2.0-py3-none-any.whl",
+    "url": "https://files.pythonhosted.org/packages/d7/0c/56be52741f75bad4dc6555991fabd2e07b432d333da82c11ad701123888a/ffmpeg_python-0.2.0-py3-none-any.whl",
+    "sha256": "ac441a0404e053f8b6a1113a77c0f452f1cfc62f6344a769475ffdc0f56c23c5"
+  },
+  {
+    "name": "antlr4-python3-runtime",
+    "version": "4.9.3",
+    "file": "antlr4-python3-runtime-4.9.3.tar.gz",
+    "url": "https://files.pythonhosted.org/packages/3e/38/7859ff46355f76f8d19459005ca000b6e7012f2f1ca597746cbcd1fbfe5e/antlr4-python3-runtime-4.9.3.tar.gz",
+    "sha256": "f224469b4168294902bb1efa80a8bf7855f24c99aef99cbefc1bcd3cce77881b"
+  }
+]

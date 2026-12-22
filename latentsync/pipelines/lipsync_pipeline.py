@@ -14,18 +14,12 @@ from torchvision import transforms
 
 from packaging import version
 
-from diffusers.configuration_utils import FrozenDict
-from diffusers.models import AutoencoderKL
-from diffusers.pipelines import DiffusionPipeline
-from diffusers.schedulers import (
-    DDIMScheduler,
-    DPMSolverMultistepScheduler,
-    EulerAncestralDiscreteScheduler,
-    EulerDiscreteScheduler,
-    LMSDiscreteScheduler,
-    PNDMScheduler,
-)
-from diffusers.utils import deprecate, logging
+from ..._vendor.diffusers.configuration_utils import FrozenDict
+from ..._vendor.diffusers.models import AutoencoderKL
+from ..._vendor.diffusers.pipelines import DiffusionPipeline
+from ..._vendor.diffusers.schedulers import DDIMScheduler
+from ..._vendor import native
+from ..._vendor.diffusers.utils import deprecate, logging
 
 from einops import rearrange
 from comfy.model_management import throw_exception_if_processing_interrupted
@@ -49,14 +43,7 @@ class LipsyncPipeline(DiffusionPipeline):
         vae: AutoencoderKL,
         audio_encoder: Audio2Feature,
         unet: UNet3DConditionModel,
-        scheduler: Union[
-            DDIMScheduler,
-            PNDMScheduler,
-            LMSDiscreteScheduler,
-            EulerDiscreteScheduler,
-            EulerAncestralDiscreteScheduler,
-            DPMSolverMultistepScheduler,
-        ],
+        scheduler: DDIMScheduler,
     ):
         super().__init__()
 
@@ -395,6 +382,7 @@ class LipsyncPipeline(DiffusionPipeline):
         finally:
             # Subsequent stages only need the restorer and mask, not the ORT sessions.
             self.image_processor.face_detector = None
+            native.release_faces()
         check_allocation(output_bytes, "cpu", "LatentSync uint8 output frames")
         synced_video_frames = np.empty(output_shape, dtype=np.uint8)
 

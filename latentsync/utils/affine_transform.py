@@ -1,7 +1,7 @@
 # Adapted from https://github.com/guanjz20/StyleSync/blob/main/utils.py
 
 import numpy as np
-import cv2
+from ..._vendor import native
 import torch
 from einops import rearrange
 import kornia
@@ -86,7 +86,7 @@ class AlignRestore(object):
 
         # Run on CPU to avoid consuming a large amount of GPU memory.
         inv_mask_erosion = inv_mask_erosion.squeeze().cpu().numpy().astype(np.float32)
-        inv_mask_center = cv2.erode(inv_mask_erosion, np.ones((erosion_radius, erosion_radius), np.uint8))
+        inv_mask_center = native.erode(inv_mask_erosion, erosion_radius)
         inv_mask_center = torch.from_numpy(inv_mask_center).to(device=self.device, dtype=self.dtype)[None, None, ...]
 
         blur_size = w_edge * 2 + 1

@@ -9,11 +9,11 @@ import torch
 import torch.nn as nn
 import torch.utils.checkpoint
 
-from diffusers.configuration_utils import ConfigMixin, register_to_config
-from diffusers.models import ModelMixin
+from ..._vendor.diffusers.configuration_utils import ConfigMixin, register_to_config
+from ..._vendor.diffusers.models import ModelMixin
 
-from diffusers.utils import BaseOutput, logging
-from diffusers.models.embeddings import TimestepEmbedding, Timesteps
+from ..._vendor.diffusers.utils import BaseOutput, logging
+from ..._vendor.diffusers.models.embeddings import TimestepEmbedding, Timesteps
 from .unet_blocks import (
     CrossAttnDownBlock3D,
     CrossAttnUpBlock3D,

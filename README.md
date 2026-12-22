@@ -1,8 +1,16 @@
-# ComfyUI LatentSync 1.6 Offline
+# ComfyUI LatentSync 1.6 Offline · 0.3.3
 
 给一段人物视频换上新配音，让画面中的嘴型跟随新台词。输入视频帧和一条音轨，输出原画幅的视频帧和这条配音。适合单人讲话、译制配音和台词重录。请使用获得授权的素材，分享时注明合成内容。
 
 [English guide](#english-guide) · [上游项目与演示](https://github.com/ByteDance/LatentSync) · [论文](https://arxiv.org/abs/2412.09262) · [模型权重](https://huggingface.co/ByteDance/LatentSync-1.6) · [依赖与许可](PACKAGING.md)
+
+> **从 GitHub 安装请先[准备原生库](#离线安装和权重)。** 仓库保留推理源码、配置、必要的小资源与许可。GitHub 的 Source code ZIP 与 `git clone` 都省略了约 427 MiB 的 OpenCV 和 ONNX Runtime 动态库。已有完整离线包的用户只需准备模型。
+
+### 0.3.3 更新
+
+- 依赖放在节点自己的 `_vendor/` 下。Diffusers 和 InsightFace 仅保留本节点使用的推理代码，另有 OmegaConf、ANTLR、ffmpeg-python、OpenCV 和 ONNX Runtime GPU 的适配代码。DeepCache 继续随包提供。
+- 每次采样单独启动一个工作进程加载 OpenCV 和 ONNX Runtime，检查检测和关键点模型的 CUDA 设备。采样结束或异常退出时回收工作进程。
+- 沿用 0.3.2 的节点 ID、参数默认值、输出顺序和模型目录。旧工作流可直接复用。
 
 ## 第一次使用
 
@@ -35,13 +43,31 @@
 
 ## 离线安装和权重
 
-使用支持 CUDA 的 ComfyUI 环境，并确认 ONNX Runtime 能提供 `CUDAExecutionProvider`。按 [PACKAGING.md](PACKAGING.md) 在同一 Python 环境预装依赖。节点启动时不会安装依赖或下载权重，DeepCache 已随包提供。
+目标环境为 **Linux x86_64、CPython 3.12、NumPy 2、CUDA 13**。ComfyUI 需提供兼容的 PyTorch、torchvision、cuDNN 和[基础依赖](PACKAGING.md)。推理时不联网，不执行安装器。升级前先停止 ComfyUI，避免在旧目录上覆盖安装。
 
-使用包管理器安装 `comfyui-latentsync-offline`，或在 ComfyUI 根目录执行以下命令。两种方式选一种。离线主机可直接将准备好的包解压到同名目录，确保 `__init__.py` 就在目录第一层。
+### 从 GitHub 源码准备
 
-```sh
-git clone https://github.com/h879628981-pixel/ComfyUI-LatentSync-Offline.git custom_nodes/comfyui-latentsync-offline
+在联网的准备机上运行以下命令。下载只取两个指定的 Linux wheel，不会安装到 Python 环境。准备工具使用 Python 3.11 或更高版本，运行节点仍需 Python 3.12。
+
+```bash
+git clone https://github.com/h879628981-pixel/ComfyUI-LatentSync-Offline.git comfyui-latentsync-offline
+cd comfyui-latentsync-offline
+python -m pip download --only-binary=:all: --no-deps --dest .wheels \
+  --platform manylinux_2_28_x86_64 --implementation cp --python-version 312 --abi cp312 \
+  opencv-python-headless==5.0.0.93 onnxruntime-gpu==1.29.0
+python -IB tools/prepare_native.py --wheel-dir .wheels
+python -IB tools/prepare_native.py --check
 ```
+
+工具校验[两个 wheel 的 SHA-256](_vendor/SOURCES.json)，只将[清单](tools/native.sha256)指定的 21 个文件写入 `_vendor/`。看到 `Verified 21 native libraries` 即可。已有对应 wheel 时，跳过下载，把 `.wheels` 换成存放它们的目录。重复执行会校验已存在的文件，遇到摘要不符会停止。
+
+将准备好的目录放到 `ComfyUI/custom_nodes/comfyui-latentsync-offline/`，保留 `_vendor/` 中的动态库。无需复制 `.git/` 和 `.wheels/`。动态库由 Git 忽略，直接使用 `git archive` 会再次漏掉它们。
+
+### 使用已备好的完整离线包
+
+核对分发方提供的版本和摘要后解压到同名目录。目录第一层应包含 `__init__.py` 和 `_vendor/`，其中已有 `cv2/cv2.abi3.so`、`opencv_python_headless.libs/` 和 `onnxruntime/capi/` 下的动态库。此时可跳过上述源码准备步骤。
+
+### 模型目录
 
 将以下 6 个文件放在 ComfyUI 实际使用的模型目录中，保留大小写和子目录。调度器配置、人脸遮罩和 `stage2_512.yaml` 已随包提供。
 
@@ -59,6 +85,8 @@ models/
 
 主权重与 Whisper Tiny 来自 [LatentSync 1.6](https://huggingface.co/ByteDance/LatentSync-1.6)，其余文件见 [SD VAE](https://huggingface.co/stabilityai/sd-vae-ft-mse) 和 [InsightFace](https://github.com/deepinsight/insightface)。使用前请分别核对权重的许可。升级旧版时先停止 ComfyUI，只保留一份插件，重启后原工作流仍可使用原节点 ID。
 
+人脸模型使用只含上述两个 ONNX 文件的目录，带有 `manifest.json` 的模型包不受支持。请先阅读 [InsightFace 随附说明](_vendor/insightface/LICENSE)，按实际用途确认预训练模型授权。所有模型均需独立准备。
+
 ## 相对 ByteDance 原版的改动
 
 基于 [ByteDance LatentSync 推理代码](https://github.com/ByteDance/LatentSync/tree/a229c3948406bc2cf6eaf4873e662e70c6a04746)。沿用 Whisper 语音特征、音频引导的扩散模型和 512 × 512 人脸处理流程。下表列出 ComfyUI 适配版改动。
@@ -72,6 +100,8 @@ models/
 | 进度和中断 | 去噪时报告进度并检查取消请求。DeepCache 挂载失败时回滚，结束或中断时恢复原方法并清理缓存 |
 
 ## 常见问题
+
+- **能看到节点，采样却报动态库缺失。** 注册节点时不会加载原生库。从 GitHub 安装的用户可先在插件目录运行 `python -IB tools/prepare_native.py --check`。如果校验通过，继续检查 Python 版本、CUDA 和 cuDNN。单独全局安装 OpenCV 或 ONNX Runtime 无法补齐私有路径。
 
 - **嘴型在动，其他动作却像定格了。** 检查视频读取器是否只读了一帧。若该读取器用 `frame_limit=0` 表示读全片，就保持 0。对嘴节点的 `frame_count` 仍要连接实际帧数。
 - **出现 `Expected 25 fps RGB`。** 检查解码后的帧率、RGB 三通道和帧数。裁剪或抽帧后也要同步更新元数据。
@@ -93,15 +123,21 @@ This adapter takes the [ByteDance LatentSync inference pipeline](https://github.
 
 ### Installation and model directory
 
-Use the lowercase package ID `comfyui-latentsync-offline` for the installation directory. From the ComfyUI directory, run the following command for a fresh installation.
+Use Linux x86_64, CPython 3.12, NumPy 2 and CUDA 13 with the [host requirements](PACKAGING.md). Version 0.3.3 keeps the node interfaces from 0.3.2. Each sampling job loads OpenCV and ONNX Runtime in its own worker and checks the CUDA device for both face models.
 
-```sh
-git clone https://github.com/h879628981-pixel/ComfyUI-LatentSync-Offline.git custom_nodes/comfyui-latentsync-offline
+**GitHub clones and source archives omit the native libraries.** From the repository root, run the following on a connected preparation machine. Only the download step needs network access.
+
+```bash
+python -m pip download --only-binary=:all: --no-deps --dest .wheels \
+  --platform manylinux_2_28_x86_64 --implementation cp --python-version 312 --abi cp312 \
+  opencv-python-headless==5.0.0.93 onnxruntime-gpu==1.29.0
+python -IB tools/prepare_native.py --wheel-dir .wheels
+python -IB tools/prepare_native.py --check
 ```
 
-**Upgrading from 0.3.1 or earlier?** Stop ComfyUI first. For a Git install, move the existing checkout to `custom_nodes/comfyui-latentsync-offline` and update it there. For a managed install, uninstall the old package before installing the new ID. Keep only one copy in `custom_nodes`. Restart ComfyUI. Existing workflows keep the same node IDs and model paths.
+The helper verifies the pinned wheels and restores 21 files under `_vendor/` without installing Python packages. You can supply an existing wheel directory instead. Transfer the prepared tree, including the ignored shared libraries, to `custom_nodes/comfyui-latentsync-offline/`. Leave out `.git/` and `.wheels/`. If you already have a complete offline bundle with those libraries, verify its digest and extract it to a clean directory instead.
 
-Install the [runtime dependencies](PACKAGING.md) in your ComfyUI environment. This build requires CUDA. Place the following files under the configured ComfyUI models directory before starting ComfyUI. The loader checks these exact paths and never downloads missing weights. The scheduler, UNet configuration and face mask ship with the package.
+Place the following files under the configured ComfyUI models directory before starting ComfyUI. The loader checks these exact paths and never downloads missing weights. The scheduler, UNet configuration and face mask ship with the package.
 
 ```text
 models/
@@ -128,7 +164,7 @@ Sources include [LatentSync 1.6](https://huggingface.co/ByteDance/LatentSync-1.6
 
 Feed 25 fps RGB frames and a single nonempty audio track with a positive sample rate. The model processes 512 × 512 face crops and restores them at the source frame size. The sampler downmixes and resamples a copy of the audio to 16 kHz, preserves the original audio for output and rounds the duration up to the next video frame. Whisper processes long audio in successive 30-second windows.
 
-Version 0.3.1 removes the fixed duration, frame count, frame size, pixel count, sample rate and channel count ceilings. The input reader controls file size and decoding. The sampler sees only decoded data and checks available RAM and VRAM before large allocations. A compressed file can expand substantially before the sampler runs. The full float32 RGB output alone needs `frames × width × height × 12` bytes, about 2.23 GiB for 96 frames at 1080p.
+Version 0.3.1 removed the fixed duration, frame count, frame size, pixel count, sample rate and channel count ceilings. The input reader controls file size and decoding. The sampler sees only decoded data and checks available RAM and VRAM before large allocations. A compressed file can expand substantially before the sampler runs. The full float32 RGB output alone needs `frames × width × height × 12` bytes, about 2.23 GiB for 96 frames at 1080p.
 
 For a dedicated sequential worker, ComfyUI's `--cache-classic` startup option discards results no longer used by the current graph while allowing unchanged inputs and loaded models to be reused. It affects every workflow in that process. The sampler does not change this setting. DeepCache only reuses features during denoising.
 

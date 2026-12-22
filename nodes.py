@@ -46,8 +46,8 @@ class LatentSyncLoader:
         import torch
         from comfy.model_patcher import ModelPatcher
         check_allocation(13 * GIB, "cpu", "LatentSync checkpoint")
-        from omegaconf import OmegaConf
-        from diffusers import AutoencoderKL, DDIMScheduler
+        from ._vendor.omegaconf import OmegaConf
+        from ._vendor.diffusers import AutoencoderKL, DDIMScheduler
         from .latentsync.models.unet import UNet3DConditionModel
         from .latentsync.whisper.audio2feature import Audio2Feature
         from .latentsync.pipelines.lipsync_pipeline import LipsyncPipeline
@@ -158,6 +158,7 @@ class LatentSyncSampler:
 
             torch.random.default_generator.manual_seed(seed)
             torch.cuda.manual_seed(seed)
+            from ._vendor import native
             try:
                 if enable_deepcache:
                     from ._vendor.deepcache import DeepCacheSDHelper
@@ -165,10 +166,11 @@ class LatentSyncSampler:
                     helper.set_params(cache_interval=deepcache_interval, cache_branch_id=0)
                     helper.enable()
                     print(f"[LS16] DeepCache branch=0 interval={deepcache_interval}", flush=True)
-                arr = pipe(video_frames=video.numpy(), waveform=mono.contiguous(), target_frames=count, video_fps=25,
-                           num_frames=16, num_inference_steps=inference_steps, guidance_scale=guidance_scale,
-                           weight_dtype=torch.float16, height=512, width=512, callback=step,
-                           mask_image_path=str(HERE / "latentsync/utils/mask.png"))
+                with native.session():
+                    arr = pipe(video_frames=video.numpy(), waveform=mono.contiguous(), target_frames=count, video_fps=25,
+                               num_frames=16, num_inference_steps=inference_steps, guidance_scale=guidance_scale,
+                               weight_dtype=torch.float16, height=512, width=512, callback=step,
+                               mask_image_path=str(HERE / "latentsync/utils/mask.png"))
             finally:
                 pipe.image_processor = None
                 if helper is not None:

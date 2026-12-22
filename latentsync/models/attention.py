@@ -7,10 +7,10 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from diffusers.configuration_utils import ConfigMixin, register_to_config
-from diffusers.models import ModelMixin
-from diffusers.utils import BaseOutput
-from diffusers.models.attention import FeedForward, AdaLayerNorm
+from ..._vendor.diffusers.configuration_utils import ConfigMixin, register_to_config
+from ..._vendor.diffusers.models import ModelMixin
+from ..._vendor.diffusers.utils import BaseOutput
+from ..._vendor.diffusers.models.attention import FeedForward, AdaLayerNorm
 
 from einops import rearrange, repeat
 

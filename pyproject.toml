@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-latentsync-offline"
-version = "0.3.2"
+version = "0.3.3"
 description = "LatentSync 1.6 Offline - offline-safe ComfyUI custom node"
 license = { file = "LICENSE" }
 dependencies = []
