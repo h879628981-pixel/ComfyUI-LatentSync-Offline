@@ -53,6 +53,12 @@
       },
       "deepcache_interval": {
         "name": "DeepCache 刷新间隔"
+      },
+      "edge_head": {
+        "name": "片头渐变帧数"
+      },
+      "edge_tail": {
+        "name": "片尾渐变帧数"
       }
     },
     "outputs": {

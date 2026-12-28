@@ -1,10 +1,14 @@
-# ComfyUI LatentSync 1.6 Offline · 0.3.3
+# ComfyUI LatentSync 1.6 Offline · 0.3.4
 
 给一段人物视频换上新配音，让画面中的嘴型跟随新台词。输入视频帧和一条音轨，输出原画幅的视频帧和这条配音。适合单人讲话、译制配音和台词重录。请使用获得授权的素材，分享时注明合成内容。
 
 [English guide](#english-guide) · [上游项目与演示](https://github.com/ByteDance/LatentSync) · [论文](https://arxiv.org/abs/2412.09262) · [模型权重](https://huggingface.co/ByteDance/LatentSync-1.6) · [依赖与许可](PACKAGING.md)
 
 > **从 GitHub 安装请先[准备原生库](#离线安装和权重)。** 仓库保留推理源码、配置、必要的小资源与许可。GitHub 的 Source code ZIP 与 `git clone` 都省略了约 427 MiB 的 OpenCV 和 ONNX Runtime 动态库。已有完整离线包的用户只需准备模型。
+
+### 0.3.4 更新
+
+对嘴节点增加可选的片头、片尾渐变。它们是这个封装新增的后处理参数。两个值默认都是 0，旧工作流无需补参数。渐变只混合同一时刻的原画面和人脸还原后的画面，不改变配音、帧数或推理步数。
 
 ### 0.3.3 更新
 
@@ -38,6 +42,10 @@
 | `seed` | 1247 | 比较效果时固定种子，每次只改一个参数 |
 | `enable_deepcache` | 关闭 | 加速时打开。对细节敏感时，保留一份关闭缓存的结果作对照 |
 | `deepcache_interval` | 2 | 开启后可选 2 或 3。建议先试 3，若口部细节有变化，改为 2 或关闭 |
+| `edge_head` | 0 | 从原画面逐渐过渡到对嘴画面的帧数。25 帧为 1 秒 |
+| `edge_tail` | 0 | 从对嘴画面逐渐过渡回原画面的帧数。25 帧为 1 秒 |
+
+两端分别设置非负整数。0 关闭这一端的渐变，1 只保留端点的原画面。每端最多覆盖成片全长，重叠时取较小的对嘴画面权重。例如 96 帧的成片设置两端各 25 帧，第 1 帧和第 96 帧为原画面，第 13 帧和第 84 帧各混合一半，第 25 到 72 帧保持完整对嘴效果。若台词从首帧开始，建议关闭片头渐变。
 
 **建议先跑 20 步，引导强度设为 1.5，种子设为 1247，开启 DeepCache 并选择间隔 3。** 一次处理最多 16 帧，96 帧分成 6 组，每组独立去噪。DeepCache 在组内复用部分特征，组间清空缓存。
 
@@ -123,7 +131,7 @@ This adapter takes the [ByteDance LatentSync inference pipeline](https://github.
 
 ### Installation and model directory
 
-Use Linux x86_64, CPython 3.12, NumPy 2 and CUDA 13 with the [host requirements](PACKAGING.md). Version 0.3.3 keeps the node interfaces from 0.3.2. Each sampling job loads OpenCV and ONNX Runtime in its own worker and checks the CUDA device for both face models.
+Use Linux x86_64, CPython 3.12, NumPy 2 and CUDA 13 with the [host requirements](PACKAGING.md). Version 0.3.4 appends two optional edge controls to the 0.3.3 sampler. Each sampling job loads OpenCV and ONNX Runtime in its own worker and checks the CUDA device for both face models.
 
 **GitHub clones and source archives omit the native libraries.** From the repository root, run the following on a connected preparation machine. Only the download step needs network access.
 
@@ -159,6 +167,8 @@ Sources include [LatentSync 1.6](https://huggingface.co/ByteDance/LatentSync-1.6
 2. Feed a 25 fps RGB IMAGE batch, its frame count and VHS_VIDEOINFO, plus a separate AUDIO track. A compatible video loader must supply the metadata. Keep a single face visible in each source frame.
 3. Use 20 steps, guidance scale 1.5, 512 px face crops and a fixed seed for comparisons. For acceleration set `enable_deepcache=true` and `deepcache_interval=3`. DeepCache reuses features and can change fine details. Existing graphs retain the previous defaults of off and interval 2.
 4. Connect the four outputs to your downstream workflow in the order IMAGE, frame count, original AUDIO and updated video metadata. Encode at 25 fps. The audio controls duration. Shorter video plays forward and backward to fill the target.
+
+Optionally set `edge_head` and `edge_tail` in frames at 25 fps. Each defaults to zero (disabled). One frame keeps the outermost source frame. Longer fades blend linearly after restoration. Overlapping fades use the smaller generated-frame weight. Audio and frame count stay unchanged.
 
 ### Input requirements and memory
 

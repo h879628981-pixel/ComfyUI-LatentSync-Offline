@@ -1,4 +1,4 @@
-"""Restore only the native libraries for a 0.3.3 source checkout. No network or pip."""
+"""Restore only the native libraries for this source checkout. No network or pip."""
 import argparse
 import hashlib
 import json
@@ -26,7 +26,7 @@ def manifest():
             raise ValueError(f"Unsafe or duplicate native destination: {name}")
         files[name] = expected
     if len(files) != 21:
-        raise ValueError("Incomplete native manifest for 0.3.3")
+        raise ValueError("Incomplete native manifest")
     return files
 
 
@@ -37,7 +37,7 @@ def missing_files(files):
         if not path.exists():
             missing.add(name)
         elif not path.is_file() or digest(path) != expected:
-            raise ValueError(f"Unexpected file at {name}. Use a clean 0.3.3 checkout.")
+            raise ValueError(f"Unexpected file at {name}. Use a clean checkout.")
     return missing
 
 

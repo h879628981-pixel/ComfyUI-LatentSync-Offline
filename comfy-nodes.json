@@ -122,6 +122,22 @@
                 "min": 2,
                 "max": 3
               }
+            ],
+            "edge_head": [
+              "INT",
+              {
+                "default": 0,
+                "min": 0,
+                "max": 4294967295
+              }
+            ],
+            "edge_tail": [
+              "INT",
+              {
+                "default": 0,
+                "min": 0,
+                "max": 4294967295
+              }
             ]
           }
         },
@@ -139,7 +155,9 @@
             "enable_deepcache"
           ],
           "optional": [
-            "deepcache_interval"
+            "deepcache_interval",
+            "edge_head",
+            "edge_tail"
           ]
         },
         "is_input_list": false,

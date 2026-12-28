@@ -85,6 +85,8 @@ class LatentSyncSampler:
             "resolution": (["512"],), "enable_deepcache": ("BOOLEAN", {"default": False}),
         }, "optional": {
             "deepcache_interval": ("INT", {"default": 2, "min": 2, "max": 3}),
+            "edge_head": ("INT", {"default": 0, "min": 0, "max": 0xffffffff}),
+            "edge_tail": ("INT", {"default": 0, "min": 0, "max": 0xffffffff}),
         }}
 
     RETURN_TYPES = ("IMAGE", "INT", "AUDIO", "VHS_VIDEOINFO")
@@ -93,7 +95,8 @@ class LatentSyncSampler:
     CATEGORY = "LatentSync"
 
     def process(self, pipeline, images, frame_count, audio, video_info, seed, guidance_scale,
-                inference_steps, resolution, enable_deepcache, deepcache_interval=2):
+                inference_steps, resolution, enable_deepcache, deepcache_interval=2,
+                edge_head=0, edge_tail=0):
         import torch
         from comfy import model_management as mm
         from comfy.utils import ProgressBar
@@ -101,6 +104,8 @@ class LatentSyncSampler:
             raise ValueError("LatentSync 1.6 requires 512px faces")
         if enable_deepcache and deepcache_interval not in (2, 3):
             raise ValueError("Choose DeepCache interval 2 or 3")
+        if any(type(n) is not int or not 0 <= n <= 0xffffffff for n in (edge_head, edge_tail)):
+            raise ValueError("edge_head and edge_tail must be non-negative frame counts (uint32)")
         frames, h, w, channels = images.shape
         fps = float(video_info.get("loaded_fps", video_info.get("fps", 25)))
         if not (abs(fps - 25) <= .001) or frame_count != frames or channels != 3:
@@ -169,6 +174,7 @@ class LatentSyncSampler:
                 with native.session():
                     arr = pipe(video_frames=video.numpy(), waveform=mono.contiguous(), target_frames=count, video_fps=25,
                                num_frames=16, num_inference_steps=inference_steps, guidance_scale=guidance_scale,
+                               edge_head=edge_head, edge_tail=edge_tail,
                                weight_dtype=torch.float16, height=512, width=512, callback=step,
                                mask_image_path=str(HERE / "latentsync/utils/mask.png"))
             finally:

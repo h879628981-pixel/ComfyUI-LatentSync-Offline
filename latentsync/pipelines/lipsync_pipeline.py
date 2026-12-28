@@ -25,6 +25,7 @@ from einops import rearrange
 from comfy.model_management import throw_exception_if_processing_interrupted
 
 from ..._offline_memory import check_allocation, validate_frames
+from .edges import generated_weight, write_frame
 from ..models.unet import UNet3DConditionModel
 
 from ..utils.image_processor import ImageProcessor, load_fixed_mask
@@ -290,7 +291,8 @@ class LipsyncPipeline(DiffusionPipeline):
             indices.append(count - 1 - index if loop % 2 else index)
         return indices
 
-    def restore_batch(self, faces, video_frames, boxes, affine_matrices, indices, output):
+    def restore_batch(self, faces, video_frames, boxes, affine_matrices, indices, output,
+                      start, target_frames, edge_head, edge_tail):
         if len(faces) != len(indices) or len(output) != len(indices):
             raise RuntimeError("LatentSync decoded batch has an unexpected frame count")
         for offset, index in enumerate(indices):
@@ -304,7 +306,13 @@ class LipsyncPipeline(DiffusionPipeline):
             out_frame = self.image_processor.restorer.restore_img(video_frames[index], face, affine_matrices[index])
             if out_frame.shape != output.shape[1:] or out_frame.dtype != np.uint8:
                 raise RuntimeError(f"Unexpected restored frame at source index {index}")
-            output[offset] = out_frame
+            if edge_head or edge_tail:
+                # Fade once across the entire clip using the same ping-pong source
+                # index as face restoration, even when audio outlasts the video.
+                weight = generated_weight(start + offset, target_frames, edge_head, edge_tail)
+                write_frame(output[offset], video_frames[index], out_frame, weight)
+            else:
+                output[offset] = out_frame
             del out_frame
 
     @torch.no_grad()
@@ -327,6 +335,8 @@ class LipsyncPipeline(DiffusionPipeline):
         generator: Optional[Union[torch.Generator, List[torch.Generator]]] = None,
         callback: Optional[Callable[[int, int, torch.FloatTensor], None]] = None,
         callback_steps: Optional[int] = 1,
+        edge_head: int = 0,
+        edge_tail: int = 0,
         **kwargs,
     ):
         height = self.unet.config.sample_size * self.vae_scale_factor if height is None else height
@@ -482,7 +492,7 @@ class LipsyncPipeline(DiffusionPipeline):
             )
             del ref_pixel_values, masks
             self.restore_batch(decoded_latents, video_frames, boxes, affine_matrices, indices,
-                               synced_video_frames[start:stop])
+                               synced_video_frames[start:stop], start, target_frames, edge_head, edge_tail)
             del decoded_latents
 
         if is_train:

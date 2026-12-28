@@ -19,6 +19,7 @@ def standalone(path):
 
 budget = standalone(Path("_offline_memory.py"))
 cache = standalone(Path("_vendor/deepcache.py"))
+edges = standalone(Path("latentsync/pipelines/edges.py"))
 
 
 class Block:
@@ -27,6 +28,50 @@ class Block:
 
 
 class ContractTests(unittest.TestCase):
+    def test_edge_weights(self):
+        def ramp(total, head, tail):
+            return [edges.generated_weight(i, total, head, tail) for i in range(total)]
+        self.assertEqual(ramp(5, 0, 0), [1, 1, 1, 1, 1])
+        self.assertEqual(ramp(5, 3, 0), [0, .5, 1, 1, 1])
+        self.assertEqual(ramp(5, 0, 3), [1, 1, 1, .5, 0])
+        self.assertEqual(ramp(5, 1, 1), [0, 1, 1, 1, 0])
+        self.assertEqual(ramp(1, 0, 0), [1])
+        self.assertEqual(ramp(1, 5, 0), [0])
+        self.assertEqual(ramp(5, 1000, 1000), [0, .25, .5, .25, 0])
+        self.assertEqual(ramp(96, 25, 25)[15:18], [15/24, 16/24, 17/24])
+
+    def test_blend_frame_and_budget_recovery(self):
+        # Import as a package so the CPU budget check resolves just as in ComfyUI.
+        subprocess.run([sys.executable, "-B", "-c", """
+from importlib import import_module
+import sys
+from unittest.mock import patch
+import numpy as np
+budget = import_module(sys.argv[1] + '._offline_memory')
+edges = import_module(sys.argv[1] + '.latentsync.pipelines.edges')
+source = np.array([[[250, 10, 100]]], dtype=np.uint8)
+generated = np.array([[[10, 250, 180]]], dtype=np.uint8)
+out = np.zeros_like(source)
+with patch.object(budget, 'check_allocation') as check:
+    edges.write_frame(out, source, generated, 1.0)
+    assert np.array_equal(out, generated)
+    edges.write_frame(out, source, generated, 0.0)
+    assert np.array_equal(out, source)
+    check.assert_not_called()
+    check.side_effect = budget.MemoryBudgetExceeded('insufficient RAM')
+    try:
+        edges.write_frame(out, source, generated, .25)
+        raise AssertionError('budget failure was ignored')
+    except budget.MemoryBudgetExceeded:
+        assert np.array_equal(out, source)
+    check.assert_called_once_with(12, 'cpu', 'LatentSync edge blend')
+    check.side_effect = None
+    edges.write_frame(out, source, generated, .25)
+    assert out.tolist() == [[[190, 70, 120]]]
+    assert source.tolist() == [[[250, 10, 100]]]
+    assert generated.tolist() == [[[10, 250, 180]]]
+""", ROOT.name], cwd=ROOT.parent, check=True)
+
     def test_discovery(self):
         # A fresh interpreter catches indirect imports from the package root.
         subprocess.run([sys.executable, "-B", "-c", """

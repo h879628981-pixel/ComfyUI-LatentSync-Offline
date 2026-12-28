@@ -1,6 +1,8 @@
-# LatentSync 1.6 Offline · 0.3.3
+# LatentSync 1.6 Offline · 0.3.4
 
-This Linux x86-64 build keeps the node IDs, input defaults, tensor types and output slots of 0.3.2. Install one version in a clean `custom_nodes/comfyui-latentsync-offline` directory.
+This Linux x86-64 build keeps the node IDs, existing input defaults, tensor types and output slots of 0.3.3. Install one version in a clean `custom_nodes/comfyui-latentsync-offline` directory.
+
+The sampler appends two optional frame counts, `edge_head` and `edge_tail`. Omitting both preserves the original restoration path. Each partial blend checks the CPU memory budget before allocating one float32 RGB frame. No new weights or dependencies are required. Install this version on the worker before submitting workflows with nonzero fades.
 
 ## Source and offline distributions
 
@@ -26,6 +28,8 @@ For an offline deployment, copy the prepared runtime tree including the ignored 
 | DeepCache 0.1.1 | `_vendor/deepcache.py` | Adapted inference helper with restoration after errors |
 
 ## Validation and scope
+
+For 0.3.4, verify the two new optional ports against the live schema. An exact schema comparison with 0.3.3 will flag the additions. Check zero fades, both directions, one-frame clips, overlapping fades, 16-frame window boundaries and the alternating direction of repeated source frames. The earlier GPU results below cover 0.3.3 only.
 
 Run these from a prepared source checkout. The first command checks the library bytes without loading them. The second checks registration, schema, memory guards and DeepCache cleanup without model weights or a GPU.
 

@@ -53,6 +53,12 @@
       },
       "deepcache_interval": {
         "name": "DeepCache refresh interval"
+      },
+      "edge_head": {
+        "name": "Fade in from source (frames)"
+      },
+      "edge_tail": {
+        "name": "Fade out to source (frames)"
       }
     },
     "outputs": {
